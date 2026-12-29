@@ -261,7 +261,9 @@ fn parse_worksheet(
         }
         // A missing `t` attribute defaults to a numeric cell, same as t="n".
         Some("n") | None =>
-          if raw_value == "" {
+          if raw_value_opt is None && formula is None {
+            value_type = Blank
+          } else if raw_value == "" {
             value = ""
             value_type = String
           } else {

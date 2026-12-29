@@ -2433,7 +2433,7 @@ fn write_worksheet_xml(
               }
             Bool => sb.write_view(" t=\"b\"")
             Error => sb.write_view(" t=\"e\"")
-            Number => ()
+            Blank | Number => ()
           }
           sb.write_view(">")
           sb.write_view("<f")
@@ -2473,6 +2473,7 @@ fn write_worksheet_xml(
         }
         None =>
           match cell.value_type {
+            Blank => sb.write_view("/>\n")
             String => {
               let idx = match cell.rich_text {
                 Some(_) =>

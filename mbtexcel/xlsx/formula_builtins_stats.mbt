@@ -1958,10 +1958,12 @@ fn calc_cell_value_internal(
           ctx.current_ref = prev_ref
           return result
         }
-        None => {
-          let value = cell_value_from_raw(cell.value_type, cell.value)
-          return formula_value_from_cell_value(value)
-        }
+        None =>
+          match cell_value_from_raw(cell.value_type, cell.value) {
+            Some(value) => return formula_value_from_cell_value(value)
+            // A style alone does not obstruct an array spill.
+            None => break
+          }
       }
     }
   }

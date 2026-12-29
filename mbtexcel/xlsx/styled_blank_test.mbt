@@ -53,3 +53,24 @@ test "explicit empty strings survive styling and overwriting a styled blank" {
     content="(true, true, Some(String(\"\")), Some(String(\"\")), \"FALSE\")",
   )
 }
+
+///|
+test "style-only cells keep explicit style zero and do not shadow array spills" {
+  let book = @xlsx.Workbook::new()
+  let sheet = book.add_sheet("S")
+  sheet.set_cell_formula("A1", "SEQUENCE(2,2,10,1)")
+  sheet.set_cell_style("B2", 0)
+  sheet.set_cell_style_rc(2, 2, 0)
+  let zip = @zip.read_all(book.write_to_buffer())
+  let xml = @encoding/utf8.decode(zip.get("xl/worksheets/sheet1.xml").unwrap())
+  let restored = @xlsx.read(book.write_to_buffer())
+  debug_inspect(
+    (
+      xml.contains("<c r=\"B2\" s=\"0\"/>"),
+      restored.get_cell_type("S", "B2") is None,
+      restored.get_cell_value("S", "B2"),
+      restored.calc_cell_value("S", "B2"),
+    ),
+    content="(true, true, Some(\"\"), \"13\")",
+  )
+}

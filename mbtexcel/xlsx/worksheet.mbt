@@ -266,7 +266,7 @@ pub fn Worksheet::set_cell_value(
 
 ///|
 /// Returns the typed `CellValue` stored at `reference` (A1 notation), or `None`
-/// if the cell has never been set. Unlike `get_cell`, this preserves the value
+/// if absent or styled without a value. Unlike `get_cell`, this preserves the value
 /// type (number vs. text vs. boolean) rather than coercing to a string.
 ///
 /// Raises `XlsxError` if `reference` is not a valid A1 cell reference.
@@ -277,7 +277,7 @@ pub fn Worksheet::get_cell_value_raw(
   let (row, col) = cell_ref_to_rc(reference)
   match self.cell_index_of(row, col) {
     Some(i) =>
-      Some(cell_value_from_raw(self.cells[i].value_type, self.cells[i].value))
+      cell_value_from_raw(self.cells[i].value_type, self.cells[i].value)
     None => None
   }
 }
@@ -1279,7 +1279,7 @@ pub fn Worksheet::set_cell_style(
         row,
         col,
         value: "",
-        value_type: String,
+        value_type: Blank,
         rich_text: None,
         formula: None,
         formula_type: None,
@@ -1344,7 +1344,7 @@ pub fn Worksheet::set_cell_style_rc(
         row,
         col,
         value: "",
-        value_type: String,
+        value_type: Blank,
         rich_text: None,
         formula: None,
         formula_type: None,
@@ -3178,7 +3178,7 @@ fn Worksheet::get_cell_value_raw_rc(
   }
   match self.cell_index_of(row, col) {
     Some(i) =>
-      Some(cell_value_from_raw(self.cells[i].value_type, self.cells[i].value))
+      cell_value_from_raw(self.cells[i].value_type, self.cells[i].value)
     None => None
   }
 }

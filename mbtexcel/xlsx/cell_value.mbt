@@ -1,6 +1,8 @@
 ///|
 #derive(Eq, Debug)
 enum CellValueType {
+  // A stored cell may have a style without any value or formula.
+  Blank
   String
   Number
   Bool
@@ -76,17 +78,20 @@ fn parse_cell_bool(value : StringView) -> Bool {
 fn cell_value_from_raw(
   value_type : CellValueType,
   raw : String,
-) -> CellValue raise XlsxError {
+) -> CellValue? raise XlsxError {
   match value_type {
-    String => String(raw)
+    Blank => None
+    String => Some(String(raw))
     Number =>
-      Numeric(
-        @string.parse_double(raw) catch {
-          _ => raise InvalidXml(msg="cell number invalid")
-        },
+      Some(
+        Numeric(
+          @string.parse_double(raw) catch {
+            _ => raise InvalidXml(msg="cell number invalid")
+          },
+        ),
       )
-    Bool => Bool(parse_cell_bool(raw))
-    Error => Error(raw)
+    Bool => Some(Bool(parse_cell_bool(raw)))
+    Error => Some(Error(raw))
   }
 }
 
@@ -97,7 +102,7 @@ test "cell value wb: parse yes bool literal" {
 
 ///|
 test "cell value wb: invalid numeric raw parse raises InvalidXml" {
-  let result : Result[CellValue, Error] = Ok(
+  let result : Result[CellValue?, Error] = Ok(
     cell_value_from_raw(Number, "not-a-number"),
   ) catch {
     e => Err(e)

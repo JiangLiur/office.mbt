@@ -23,6 +23,7 @@ fn format_cell_value_limited(
   max_output_chars? : Int32,
 ) -> String raise XlsxError {
   let output = match value_type {
+    Blank => ""
     String =>
       match style {
         Some(style) =>

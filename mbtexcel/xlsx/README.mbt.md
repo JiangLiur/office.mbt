@@ -65,6 +65,11 @@ test "create workbook" {
 
 ### Cell Operations
 
+Applying a style to a missing cell keeps it blank. The cell still has a
+style and displays as an empty string, but typed reads with
+`get_cell_value_raw` return `None` and the XLSX has no stored value.
+An explicitly assigned empty string remains a string after styling.
+
 ```mbt check
 ///|
 test "cell operations" {

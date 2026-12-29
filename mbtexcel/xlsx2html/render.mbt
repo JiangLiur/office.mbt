@@ -40,6 +40,7 @@ pub fn render_workbook(
 ) -> String raise {
   let style_order : Array[Int32] = []
   let style_seen : Map[Int32, Unit] = Map([])
+  let conditional_css : Map[String, Int32] = Map([])
   let body = StringBuilder()
   let wanted = sheet.to_lower()
   let mut matched = false
@@ -52,7 +53,7 @@ pub fn render_workbook(
       Some(worksheet) =>
         render_worksheet(
           body, workbook, worksheet, name, max_rows, max_cols, include_images, calc,
-          style_order, style_seen,
+          style_order, style_seen, conditional_css,
         )
       None =>
         match find_chart_sheet(workbook, name) {
@@ -92,6 +93,9 @@ pub fn render_workbook(
     if css != "" {
       head.write_string(".s\{style_id}{\{css}}\n")
     }
+  }
+  for declarations, id in conditional_css {
+    head.write_string(".cf\{id}{\{declarations}}\n")
   }
   head.write_string("</style>\n</head>\n<body>\n")
   head.write_string("<h1>\{escape_html(title)}</h1>\n")
@@ -142,6 +146,7 @@ fn render_worksheet(
   calc : Bool,
   style_order : Array[Int32],
   style_seen : Map[Int32, Unit],
+  conditional_css : Map[String, Int32],
 ) -> Unit raise {
   let panes = workbook.get_panes(name)
   let freeze = if panes.freeze {
@@ -177,6 +182,25 @@ fn render_worksheet(
   if rows == 0 || cols == 0 {
     body.write_string("<p>(empty sheet)</p>\n")
   } else {
+    let issues : CfIssues = { reasons: Map([]), }
+    let conditional = cf_index(
+      workbook,
+      worksheet.conditional_formats(),
+      rows,
+      cols,
+      issues,
+    ) catch {
+      error => {
+        let code = match error {
+          CfFailure::BudgetExceeded => "budget-exceeded"
+          CfFailure::InvalidPriority => "invalid-priority"
+          CfFailure::InvalidRange => "invalid-range"
+          _ => "invalid-rules"
+        }
+        issues.add(code, 0)
+        []
+      }
+    }
     // Merge spans anchored inside the window; covered cells are skipped.
     let spans : Map[String, MergeSpan] = Map([])
     let covered : Map[String, Unit] = Map([])
@@ -222,7 +246,9 @@ fn render_worksheet(
           row~,
           col~,
         )
-        let (text, pending) = cell_text(workbook, name, cell, style_id, calc)
+        let (text, pending, number) = cell_text(
+          workbook, name, cell, style_id, calc,
+        )
         let mut classes = ""
         if style_id != 0 {
           classes = "s\{style_id}"
@@ -230,6 +256,11 @@ fn render_worksheet(
             style_seen[style_id] = ()
             style_order.push(style_id)
           }
+        }
+        if !conditional.is_empty() &&
+          conditional[(row - 1) * cols + col - 1] is Some(rules) &&
+          cf_class(rules, number, conditional_css, issues) is Some(extra) {
+          classes = if classes == "" { extra } else { classes + " " + extra }
         }
         if pending {
           classes = if classes == "" {
@@ -250,6 +281,7 @@ fn render_worksheet(
       body.write_string("</tr>\n")
     }
     body.write_string("</table>\n")
+    issues.write_to(body)
   }
   if sheet_rows > rows || sheet_cols > cols {
     body.write_string(
@@ -261,16 +293,15 @@ fn render_worksheet(
 }
 
 ///|
-/// The display text of one cell plus whether it is an unevaluated
-/// formula. Order: stored (cached, formatted) value; else the evaluated
-/// result when `calc`; else the formula text, marked pending.
+/// Display text, pending formula flag, and stored numeric input for
+/// conditional rules. Never parse formatted text or recalculate twice.
 fn cell_text(
   workbook : @xlsx.Workbook,
   name : String,
   cell : String,
   effective_style : Int32,
   calc : Bool,
-) -> (String, Bool) raise {
+) -> (String, Bool, Double?) raise {
   let cached = match workbook.get_cell_value_raw(name, cell) {
     Some(String("")) => None
     other => other
@@ -281,19 +312,23 @@ fn cell_text(
     return (
       workbook.get_cell_value_styled(name, cell, effective_style).unwrap_or(""),
       false,
+      match cached {
+        Some(Numeric(n)) => Some(n)
+        _ => None
+      },
     )
   }
   match workbook.get_cell_formula(name, cell) {
     Some(formula) => {
       if calc {
         let value = workbook.calc_cell_value(name, cell) catch {
-          _ => return ("=" + formula, true)
+          _ => return ("=" + formula, true, None)
         }
-        return (value, false)
+        return (value, false, None)
       }
-      ("=" + formula, true)
+      ("=" + formula, true, None)
     }
-    None => ("", false)
+    None => ("", false, None)
   }
 }
 

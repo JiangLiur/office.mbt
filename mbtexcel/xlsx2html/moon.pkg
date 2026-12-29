@@ -4,6 +4,8 @@ import {
   "moonbitlang/core/debug",
   "moonbitlang/core/encoding/base64",
   "moonbitlang/core/math",
+  "moonbitlang/core/string",
+  "moonbitlang/ooxml/xml",
 }
 
 import {
